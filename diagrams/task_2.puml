@@ -1,0 +1,49 @@
+@startuml BionicPRO Reports Architecture
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+Person(user, "User", "Пользователь протеза")
+
+System_Boundary(frontend_boundary, "Frontend") {
+    Container(spa, "SPA", "React, TypeScript", "Веб-интерфейс для запроса отчетов")
+}
+
+System_Boundary(auth_boundary, "Authentication") {
+    Container(bff, "bionicpro-auth", "Go, Gin", "BFF с проверкой CRM ID")
+}
+
+System_Boundary(backend_boundary, "Backend Services") {
+    Container(reports_api, "reports-service", "Go, Gin", "Сервис генерации отчетов")
+    Container(airflow, "Apache Airflow", "Python", "ETL оркестратор")
+}
+
+System_Boundary(data_boundary, "Data Layer") {
+    ContainerDb(crm_db, "CRM Database", "PostgreSQL", "Транзакционная БД CRM")
+    ContainerDb(olap, "ClickHouse", "OLAP DB", "Аналитическая БД с витринами")
+    ContainerDb(s3, "MinIO", "S3 Storage", "Объектное хранилище отчетов")
+    Container(cdn, "Nginx", "CDN", "CDN для раздачи отчетов")
+    Container(kafka, "Kafka", "Message Broker", "Потоковая передача данных")
+    Container(debezium, "Debezium", "CDC", "Change Data Capture")
+}
+
+Rel(user, spa, "Запрос отчета", "HTTPS")
+Rel(spa, bff, "Запрос с session cookie", "HTTPS/JSON")
+Rel(bff, reports_api, "Proxy с CRM ID", "HTTP/JSON")
+
+Rel(reports_api, s3, "Проверка кеша", "S3 API")
+Rel(reports_api, olap, "Запрос данных", "ClickHouse Protocol")
+Rel(reports_api, s3, "Сохранение отчета", "S3 API")
+Rel(reports_api, cdn, "Отдача ссылки", "HTTP")
+Rel(cdn, s3, "Получение файла", "HTTP")
+
+Rel(airflow, crm_db, "ETL Extract", "PostgreSQL")
+Rel(airflow, olap, "ETL Load", "ClickHouse Protocol")
+
+Rel(debezium, crm_db, "CDC", "PostgreSQL WAL")
+Rel(debezium, kafka, "Изменения", "Kafka Protocol")
+Rel(kafka, olap, "Потоковая загрузка", "Kafka Protocol")
+
+@enduml
+
+

@@ -1,0 +1,51 @@
+@startuml BionicPRO Security Architecture
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+Person(user, "User", "Пользователь протеза")
+Person(ldap_user, "LDAP User", "Пользователь из международного представительства")
+Person(yandex_user, "Yandex User", "Пользователь с Яндекс ID")
+
+System_Boundary(frontend_boundary, "Frontend") {
+    Container(spa, "SPA", "React, TypeScript", "Веб-интерфейс для пользователей")
+}
+
+System_Boundary(auth_boundary, "Authentication & Authorization") {
+    Container(bff, "bionicpro-auth", "Go, Gin", "BFF для безопасной работы с токенами и сессиями")
+    Container(keycloak, "Keycloak", "IAM", "Identity and Access Management с MFA")
+    ContainerDb(redis, "Redis", "In-Memory Store", "Хранилище сессий и токенов")
+    Container(ldap, "OpenLDAP", "LDAP", "LDAP сервер для международных представительств")
+    Container(yandex_proxy, "Yandex Proxy", "Python", "Прокси для интеграции с Яндекс ID")
+}
+
+System_Boundary(backend_boundary, "Backend Services") {
+    Container(reports_api, "reports-service", "Go, Gin", "API для генерации и получения отчетов")
+}
+
+System_Boundary(storage_boundary, "Data Storage") {
+    ContainerDb(olap, "ClickHouse", "OLAP DB", "Хранилище аналитических данных и отчетов")
+    ContainerDb(s3, "MinIO", "S3 Storage", "Объектное хранилище для кеширования отчетов")
+    Container(cdn, "Nginx", "CDN/Reverse Proxy", "CDN с кешированием для раздачи отчетов")
+}
+
+Rel(user, spa, "Использует", "HTTPS")
+Rel(ldap_user, spa, "Использует", "HTTPS")
+Rel(yandex_user, spa, "Использует", "HTTPS")
+
+Rel(spa, bff, "Запросы с session cookie", "HTTPS/JSON")
+Rel(bff, keycloak, "Обмен кода на токены", "OIDC")
+Rel(bff, redis, "Хранение сессий и токенов", "Redis Protocol")
+Rel(keycloak, ldap, "LDAP аутентификация", "LDAP")
+Rel(keycloak, yandex_proxy, "OAuth 2.0", "HTTPS")
+Rel(yandex_proxy, keycloak, "User Info", "HTTPS")
+
+Rel(bff, reports_api, "Proxy запросы отчетов", "HTTP/JSON")
+Rel(reports_api, olap, "Запрос данных", "ClickHouse Protocol")
+Rel(reports_api, s3, "Кеширование отчетов", "S3 API")
+Rel(reports_api, cdn, "Отдача ссылок", "HTTP")
+Rel(cdn, s3, "Получение файлов", "HTTP")
+
+@enduml
+
+

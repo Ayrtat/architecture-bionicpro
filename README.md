@@ -1,2 +1,3 @@
-# architecture-bionicpro
-SPRINT 9
+[Инстуркции по запуску](./instructions.md)
+
+[Диаграммы](./diagrams/task_1.puml)
